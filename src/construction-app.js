@@ -4,7 +4,9 @@ import {TOTAL_LEVELS,FINISH_SPEED} from './config.js';
 import {AudioSystem} from './audio.js';
 import {containerLinks,splitLink} from './container-links.js';
 import {ConstructionRenderer} from './construction-renderer.js';
-const app=document.querySelector('#app'),save=loadSave(),audio=new AudioSystem(save.settings);
+const warning=document.querySelector('#storage-warning');
+let readable=true;
+const app=document.querySelector('#app'),save=loadSave(undefined,()=>{readable=false;warning.hidden=false;}),audio=new AudioSystem(save.settings);
 const keys=['extraSlot','colorClear','shuffle','pullOut'],names=['작업 공간 추가','컬러 제거','셔플','꺼내기'];
 let game,renderer,speed=save.gameSpeed||1,mode=null,page=0,last=performance.now(),uiTime=0,token=0,secret=[];
 const flights=new Map(),seenActive=new Set();
@@ -25,7 +27,8 @@ function flyContainer(c,slot,source){
  const flight={clone,animation,capsule:c};flights.set(c.id,flight);animation.onfinish=()=>{if(flights.get(c.id)===flight)finishFlight(c.id);};
 }
 
-const persist=()=>storeSave(save),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// If the initial read was denied, a later write must not replace an unseen save with defaults.
+const persist=()=>{const ok=readable&&storeSave(save);warning.hidden=ok;return ok;},esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const paths=[
  '<path d="M9 30V24a15 15 0 0 1 30 0v6" fill="#ffa052"/><path d="M23 10v15M5 31h39" stroke="#f4ca60" stroke-width="6"/><path d="M35 31v13m-6-6h12" stroke="#353b43" stroke-width="4"/>',
  '<path d="m14 36 22-24" stroke="#353b43" stroke-width="6"/><circle cx="12" cy="37" r="9" fill="#61ace2"/><circle cx="35" cy="12" r="9" fill="#ed96bc"/>',

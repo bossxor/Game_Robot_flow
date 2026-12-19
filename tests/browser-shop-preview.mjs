@@ -82,5 +82,21 @@ try {
       console.log(`${width}: unique shop names, 200% text, one held purchase, focus, insufficient funds, and reload`);
       await page.close();
     }
+    // Simulate privacy mode becoming readable after startup. An unseen existing save must not be replaced.
+    const denied = await browser.newPage({viewport:{width:320,height:568}});
+    await denied.addInitScript(() => {
+      const storage = localStorage; storage.setItem('robot-flow.save.v2','existing-progress');
+      let first=true;
+      Object.defineProperty(window, 'localStorage',{configurable:true,get(){
+        if(first){first=false;throw new DOMException('blocked','SecurityError');}
+        return storage;
+      }});
+    });
+    await denied.goto(origin);
+    await denied.getByRole('button',{name:'아이템',exact:true}).click();
+    await denied.getByRole('button',{name:'셔플 구매 · 80 코인'}).click();
+    assert(await denied.locator('#storage-warning').isVisible());
+    assert.equal(await denied.evaluate(()=>localStorage.getItem('robot-flow.save.v2')), 'existing-progress');
+    await denied.close();
   } finally { await browser.close(); }
 } finally { server.close(); }

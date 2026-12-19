@@ -23,11 +23,14 @@ export function sanitizeSave(raw) {
   for (let i = 1; i <= TOTAL_LEVELS; i++) if (raw.cleared?.[i] && Number.isFinite(raw.cleared[i].bestTime) && raw.cleared[i].bestTime >= 0) base.cleared[i] = { bestTime: raw.cleared[i].bestTime, moves: num(raw.cleared[i].moves, 0, 0, 10000) };
   return base;
 }
-export function loadSave(storage = globalThis.localStorage) {
-  try { return sanitizeSave(JSON.parse(storage.getItem(SAVE_KEY))); } catch { return defaults(); }
+export function loadSave(storage, onUnavailable) {
+  let raw;
+  try { raw = (storage ?? globalThis.localStorage).getItem(SAVE_KEY); }
+  catch { onUnavailable?.(); return defaults(); }
+  try { return sanitizeSave(JSON.parse(raw)); } catch { return defaults(); }
 }
-export function storeSave(save, storage = globalThis.localStorage) {
-  try { storage.setItem(SAVE_KEY, JSON.stringify(save)); return true; } catch { return false; }
+export function storeSave(save, storage) {
+  try { (storage ?? globalThis.localStorage).setItem(SAVE_KEY, JSON.stringify(save)); return true; } catch { return false; }
 }
 export function recordWin(save, id, time, moves, reward) {
   const first = !save.cleared[id];
