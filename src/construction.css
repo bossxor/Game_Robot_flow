@@ -63,3 +63,8 @@
 .lock{position:absolute;right:-1px;top:-8px;width:18px;height:14px;background:#ffdf37;border:2px solid #8c642d;border-radius:4px;color:#574334;font-size:8px;line-height:11px;font-style:normal;-webkit-text-stroke:0;text-shadow:none}
 .lock:before{content:'';position:absolute;left:3px;top:-10px;width:8px;height:10px;border:3px solid #ffdf37;border-bottom:0;border-radius:7px 7px 0 0}
 @media(max-height:650px){.controls{height:36dvh}.stage-balloon{width:136px;padding:8px}.stage-balloon strong{font-size:38px}}
+
+/* Color names stay available independently of the visual swatch. */
+.color-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.color-choices button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;padding:6px;background:#ecd6b3;text-align:left;line-height:1.2}
+.color-choice-swatch{flex:0 0 14px;height:14px;border:1px solid #353b43;border-radius:50%;background:var(--swatch)}

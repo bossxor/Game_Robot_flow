@@ -39,8 +39,18 @@ const paths=[
 ];
 const icon=i=>`<svg viewBox="0 0 48 48" aria-hidden="true">${paths[i]}</svg>`;
 const btn=(label,action,body,extra='')=>`<button data-action="${action}" aria-label="${esc(label)}" ${extra}>${body}</button>`;
-function toast(s){const el=document.querySelector('#toast');el.textContent=s;el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove('show'),2300);}
-function setMode(next){mode=next;renderer?.setClearMode(next==='colorClear');if(game)game.paused=next==='colorClear';}
+function toast(s,sticky=false){
+ const el=document.querySelector('#toast');el.textContent=s;el.classList.add('show');
+ clearTimeout(toast.timer);el.dataset.sticky=String(sticky);
+ if(!sticky)toast.timer=setTimeout(()=>el.classList.remove('show'),2300);
+}
+function setMode(next){
+ if(mode==='colorClear'&&next!=='colorClear'){
+  const el=document.querySelector('#toast');
+  if(el.dataset.sticky==='true'){el.classList.remove('show');el.textContent='';el.dataset.sticky='false';}
+ }
+ mode=next;renderer?.setClearMode(next==='colorClear');if(game)game.paused=next==='colorClear';
+}
 let modalInvoker=null;
 function close(){
  const layer=document.querySelector('#modal-layer');
@@ -129,10 +139,28 @@ function drawContainerLinks(){
  }).join('');
  const numbers=[...queued,...active].map(n=>`<text x="${n.x+n.size/2}" y="${n.y+n.size*.69}" fill="white" stroke="#263344" stroke-width="${3*scale}" paint-order="stroke fill" text-anchor="middle" font-size="${28*scale}" font-family="Arial Rounded MT Bold, sans-serif" font-weight="900">${n.visible?n.count:'?'}</text>`).join('');html+=numbers;svg.style.setProperty('--link-width',`${12*scale}px`);if(svg.dataset.html!==html){svg.innerHTML=html;svg.dataset.html=html;}
 }
+const colorBoardHint='판에서 없앨 색의 블록을 누르세요. 드래그로 이동 · 컬러 제거 버튼이나 Esc로 취소';
+function chooseColorClear(){
+ if(!game||game.status==='won')return;
+ if(game.colorClearUsed&&!game.unlimitedItems){toast('이 스테이지에서는 이미 컬러 제거를 사용했어요.');return;}
+ const counts=new Map();
+ for(const block of game.blocks){
+  if(!block.removed&&!game.sealed(block))counts.set(block.color,(counts.get(block.color)||0)+1);
+ }
+ if(!counts.size){toast('제거할 수 있는 블록이 없어요.');return;}
+ const choices=COLORS.filter(color=>counts.has(color)).map(color=>{
+  const label=`${COLOR_NAMES[color]} ${counts.get(color)}개 제거`;
+  return btn(label,'color',`<span class="color-choice-swatch" aria-hidden="true" style="--swatch:${PALETTE[color]}"></span><span>${esc(label)}</span>`,`data-color="${color}"`);
+ }).join('');
+ modal('제거할 색 선택',`<p>이름으로 색을 고르면 표시된 블록을 없애고 아이템 1개를 사용해요.</p>
+  <div class="color-choices">${choices}</div>
+  ${btn('판에서 직접 고르기','color-board','판에서 직접 고르기')}`);
+}
+
 function settings(){modal('설정',`<div class="settings">${[['music','음악'],['soundEffect','효과음'],['vibration','진동']].map(([k,n])=>`<label>${n}<input type="checkbox" data-setting="${k}" ${save.settings[k]?'checked':''}></label>`).join('')}${[['musicVolume','음악 음량'],['sfxVolume','효과음 음량']].map(([k,n])=>`<label>${n}<input type="range" min="0" max="1" step=".05" data-setting="${k}" value="${save.settings[k]}"></label>`).join('')}</div>`);}
 function stages(){const begin=Math.max(1,save.lastLevel-9),end=Math.min(TOTAL_LEVELS,Math.max(begin+19,save.highestUnlockedLevel+4));modal('스테이지',`<div class="stages">${Array.from({length:end-begin+1},(_,i)=>{const id=begin+i;return btn(id<=save.highestUnlockedLevel?`스테이지 ${id}`:'미해금 스테이지','stage',id<=save.highestUnlockedLevel?id:'?',`data-id="${id}" ${id>save.highestUnlockedLevel?'disabled':''}`);}).join('')}</div>`);}
 function items(){modal('아이템',keys.map((k,i)=>`<div class="store-item">${icon(i)}<span>${names[i]} <b>${save.unlimitedItems?'∞':save.boosters[k]}</b></span>${btn('구매','buy',`${[100,200,80,120][i]} ◈`,`data-key="${k}" data-price="${[100,200,80,120][i]}" ${save.unlimitedItems?'disabled':''}`)}</div>`).join(''));}
-function use(key,value){if(!game)return;if(!save.unlimitedItems&&!save.boosters[key]){toast('보유한 아이템이 없어요.');return;}if(mode==='colorClear')game.paused=false;const ok=key==='extraSlot'?game.extraSlot():key==='shuffle'?game.shuffle():key==='pullOut'?game.pullOut(value):game.clearColor(value);if(!ok){game.paused=mode==='colorClear';toast('지금은 사용할 수 없어요.');return;}if(!save.unlimitedItems)save.boosters[key]--;persist();setMode(null);update();}
+function use(key,value){if(!game)return;if(!save.unlimitedItems&&!save.boosters[key]){toast('보유한 아이템이 없어요.');return;}if(mode==='colorClear')game.paused=false;const ok=key==='extraSlot'?game.extraSlot():key==='shuffle'?game.shuffle():key==='pullOut'?game.pullOut(value):game.clearColor(value);if(!ok){game.paused=mode==='colorClear';toast(mode==='colorClear'?`지금은 사용할 수 없어요. ${colorBoardHint}`:'지금은 사용할 수 없어요.',mode==='colorClear');return;}if(!save.unlimitedItems)save.boosters[key]--;persist();setMode(null);update();}
 function pause(){if(!game||game.status!=='playing')return;modal('',`<div class="pause-grid">${btn('계속 플레이','close',icon(4))}${btn('사운드 진동 설정','settings',icon(8))}${btn('다시 시작','restart',icon(7))}${btn('메인','home',icon(6))}</div>`);}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const a=b.dataset.action;audio.unlock();
  if(a==='home')home();else if(a==='play')start(save.lastLevel);else if(a==='stage')start(Number(b.dataset.id));else if(a==='next')start(Math.min(TOTAL_LEVELS,game.level.levelId+1));
@@ -141,13 +169,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');
  else if(a==='robots')modal('작업팀',`<div class="team"><p>운반 로봇 · 컨테이너 색 본체<br>손·얼굴만 흰색</p><div class="swatches">${COLORS.map(c=>`<i style="background:${PALETTE[c]}"></i>`).join('')}</div></div>`);
  else if(a==='speed'){if(game.finishing)return;speed=nextSpeed(speed);save.gameSpeed=speed;persist();b.textContent=`▶ ${speed}×`;}
  else if(a==='container'){if(mode==='pullOut')use(mode,Number(b.dataset.id));else if(!game.select(Number(b.dataset.id)))toast(game.slots.includes(null)?'이 열의 맨 앞 컨테이너를 선택하세요.':'작업 중인 컨테이너가 끝나면 선택할 수 있어요.');update();}
- else if(a.startsWith('item-')){const key=a.slice(5);if(!save.unlimitedItems&&!save.boosters[key]){toast('보유한 아이템이 없어요.');return;}if(key==='colorClear'){setMode(mode===key?null:key);update();if(mode)toast('없앨 색의 블록을 터치하세요 · 드래그로 이동');}else if(key==='pullOut'){setMode(mode===key?null:key);update();if(mode)toast('뒤쪽 컨테이너를 선택하세요.');}else{setMode(null);use(key);}}
+ else if(a.startsWith('item-')){const key=a.slice(5);if(!save.unlimitedItems&&!save.boosters[key]){toast('보유한 아이템이 없어요.');return;}if(key==='colorClear'){if(mode===key){setMode(null);update();}else chooseColorClear();}else if(key==='pullOut'){setMode(mode===key?null:key);update();if(mode)toast('뒤쪽 컨테이너를 선택하세요.');}else{setMode(null);use(key);}}
  else if(a==='color'){close();use('colorClear',b.dataset.color);}
+ else if(a==='color-board'){close();setMode('colorClear');update();toast(colorBoardHint,true);}
  else if(a==='buy'){const price=Number(b.dataset.price);if(save.coins>=price){save.coins-=price;save.boosters[b.dataset.key]++;persist();items();}else toast('코인이 부족해요.');}
  else if(a==='secret'&&b.textContent==='설정'){const now=performance.now();if(!secret.length||now-secret.at(-1)>1200||now-secret[0]>5000)secret=[];secret.push(now);if(secret.length===7){secret=[];save.unlimitedItems=!save.unlimitedItems;if(game)game.unlimitedItems=save.unlimitedItems;persist();update();toast(`아이템 무제한 모드 ${save.unlimitedItems?'On':'Off'}`);}}
 });
 document.addEventListener('input',e=>{const k=e.target.dataset.setting;if(k){save.settings[k]=e.target.type==='checkbox'?e.target.checked:Number(e.target.value);persist();}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(document.querySelector('#modal-layer'))close();else pause();}if(e.key==='Tab'){const el=document.querySelector('#modal-layer');if(!el)return;const list=[...el.querySelectorAll('button:not(:disabled),input')];if(e.shiftKey&&document.activeElement===list[0]){e.preventDefault();list.at(-1)?.focus();}else if(!e.shiftKey&&document.activeElement===list.at(-1)){e.preventDefault();list[0]?.focus();}}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(document.querySelector('#modal-layer'))close();else if(mode==='colorClear'){setMode(null);update();}else pause();}if(e.key==='Tab'){const el=document.querySelector('#modal-layer');if(!el)return;const list=[...el.querySelectorAll('button:not(:disabled),input')];if(e.shiftKey&&document.activeElement===list[0]){e.preventDefault();list.at(-1)?.focus();}else if(!e.shiftKey&&document.activeElement===list.at(-1)){e.preventDefault();list[0]?.focus();}}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();audio.suspend();}});
 function frame(now){const dt=Math.min(.04,(now-last)/1000);last=now;if(game){for(let i=0;i<(game.finishing?FINISH_SPEED:speed);i++)game.update(dt);renderer?.draw();drawContainerLinks();uiTime+=dt;if(uiTime>.15){update();uiTime=0;}}requestAnimationFrame(frame);}
 home();requestAnimationFrame(frame);
