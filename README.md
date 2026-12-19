@@ -2,7 +2,7 @@
 
 색 맞는 로봇을 보내 보드 블록을 회수하고 트럭에 싣는 **Android 네이티브 3D 퍼즐**입니다.
 
-설치: [Robo Relay v0.11.0](https://github.com/bossxor/Game_Robot_flow/releases/tag/v0.11.0)에서 APK 다운로드
+설치: [Robo Relay v0.1.1](https://github.com/bossxor/Game_Robot_flow/releases/tag/v0.1.1)에서 APK 다운로드
 
 v0.1.1: Colony Flow식 홈/게임 크롬(둥근 볼드 폰트·핑크 일시정지·금색 배속·흰 슬롯·라벤더 아이템 트레이), 로봇·트럭 유지.
 
@@ -32,14 +32,16 @@ Android 8.0(API 26)+ / OpenGL ES 2.0. 오프라인 500레벨.
 
 ## 설치
 
-[v0.11.0 릴리스](https://github.com/bossxor/Game_Robot_flow/releases/tag/v0.11.0)에서 `.apk` 파일을 내려받아 Android의 파일 앱에서 열거나, 이미 연결한 테스트 기기에서 아래 명령을 실행합니다. 경로는 실제 다운로드한 APK 경로로 바꿉니다.
+[v0.1.1 릴리스](https://github.com/bossxor/Game_Robot_flow/releases/tag/v0.1.1)에서 `.apk` 파일을 내려받아 Android의 파일 앱에서 열거나, 이미 연결한 테스트 기기에서 아래 명령을 실행합니다. 경로는 실제 다운로드한 APK 경로로 바꿉니다.
 
 ```powershell
-adb install --user 0 -r "C:\Downloads\RoboRelay-v0.11.0-native-3d-debug.apk"
+adb install --user 0 -r "C:\Downloads\RoboRelay-v0.1.1-native-3d-debug.apk"
 adb shell am start -n com.bossxor.roborelay/com.bossxor.robotflow.MainActivity
 ```
 
 이전 앱은 새 앱과 패키지가 달라 제거하지 않아도 됩니다. 이전 앱을 제거하면 기기에 저장된 게임 진행이 사라질 수 있습니다. 설치가 실패해도 기존 앱을 지우기 전에 패키지와 APK 출처를 확인하세요.
+
+예전 `v0.11.0`은 패키지 `com.bossxor.robotflow`용입니다. 현재 Robo Relay는 `v0.1.1`부터 `com.bossxor.roborelay`로 별도 설치되며 두 앱의 진행은 자동으로 합쳐지지 않습니다.
 
 개발용 APK입니다. 스토어용은 별도 release 서명이 필요할 수 있습니다.
 
