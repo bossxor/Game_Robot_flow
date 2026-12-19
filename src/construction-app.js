@@ -41,19 +41,67 @@ const icon=i=>`<svg viewBox="0 0 48 48" aria-hidden="true">${paths[i]}</svg>`;
 const btn=(label,action,body,extra='')=>`<button data-action="${action}" aria-label="${esc(label)}" ${extra}>${body}</button>`;
 function toast(s){const el=document.querySelector('#toast');el.textContent=s;el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove('show'),2300);}
 function setMode(next){mode=next;renderer?.setClearMode(next==='colorClear');if(game)game.paused=next==='colorClear';}
-function close(){document.querySelector('#modal-layer')?.remove();if(game)game.paused=mode==='colorClear';}
-function modal(title,body){if(mode==='colorClear')setMode(null);document.querySelector('#modal-layer')?.remove();if(game)game.paused=true;const el=document.createElement('div');el.id='modal-layer';el.innerHTML=`<section class="modal" role="dialog" aria-modal="true" aria-label="${title||'일시정지'}">${title?`<header><h2 data-action="secret">${title}</h2>${btn('닫기','close','×')}</header>`:''}${body}</section>`;app.append(el);el.querySelector('button')?.focus();}
+let modalInvoker=null;
+function close(){
+ const layer=document.querySelector('#modal-layer');
+ if(layer){
+  const invoker=modalInvoker;modalInvoker=null;layer.remove();
+  if(invoker?.isConnected&&!invoker.disabled)invoker.focus({preventScroll:true});
+ }
+ if(game)game.paused=mode==='colorClear';
+}
+function modal(title,body){
+ if(mode==='colorClear')setMode(null);
+ const previous=document.querySelector('#modal-layer');
+ if(!previous){
+  const active=document.activeElement;
+  modalInvoker=active instanceof HTMLElement&&active!==document.body?active:null;
+ }
+ previous?.remove();
+ if(game)game.paused=true;
+ const el=document.createElement('div');el.id='modal-layer';
+ el.innerHTML=`<section class="modal" role="dialog" aria-modal="true" aria-label="${title||'일시정지'}">${title?`<header><h2 data-action="secret">${title}</h2>${btn('닫기','close','×')}</header>`:''}${body}</section>`;
+ app.append(el);el.querySelector('button:not(:disabled),input:not(:disabled)')?.focus();
+}
 function home(){clearFlights();token++;close();game=null;renderer=null;const dailyReady=save.lastDailyDay!==Math.floor(Date.now()/86_400_000);app.innerHTML=`<main class="home theme-${Math.floor((save.lastLevel-1)/10)%3}"><div class="coins">◈ ${save.coins}</div><h1 class="toy-logo"><span>ROBO</span><span>RELAY</span></h1><div class="factory-hero" aria-label="로봇 작업팀과 대기 트럭"><div class="stage-balloon">LEVEL<strong>${save.lastLevel}</strong></div><div class="sun"></div><div class="crane"></div><svg class="courier" viewBox="0 0 100 140"><defs><radialGradient id="courier-body" cx="30%" cy="18%" r="90%"><stop stop-color="#c1f2b8"/><stop offset=".5" stop-color="#70cfab"/><stop offset="1" stop-color="#3e9b9c"/></radialGradient><linearGradient id="toy-cream" x2="0" y2="1"><stop stop-color="#fffef4"/><stop offset="1" stop-color="#edc98a"/></linearGradient></defs><path d="M31 85Q4 78 7 24M69 85Q96 78 93 24" fill="none" stroke="url(#courier-body)" stroke-width="12" stroke-linecap="round"/><circle cx="7" cy="20" r="8" fill="url(#toy-cream)"/><circle cx="93" cy="20" r="8" fill="url(#toy-cream)"/><rect x="25" y="100" width="18" height="24" rx="7" fill="url(#toy-cream)"/><rect x="57" y="100" width="18" height="24" rx="7" fill="url(#toy-cream)"/><rect x="30" y="69" width="40" height="39" rx="18" fill="url(#courier-body)"/><rect x="12" y="21" width="76" height="62" rx="29" fill="url(#courier-body)"/><rect x="22" y="41" width="56" height="23" rx="9" fill="#353b43"/><ellipse cx="37" cy="51" rx="6" ry="7" fill="#fffef4"/><circle cx="38" cy="52" r="3" fill="#273749"/><circle cx="36" cy="49" r="1.5" fill="white"/><ellipse cx="62" cy="51" rx="6" ry="7" fill="#fffef4"/><circle cx="63" cy="52" r="3" fill="#273749"/><circle cx="61" cy="49" r="1.5" fill="white"/><ellipse cx="27" cy="66" rx="5" ry="3" fill="#f4a3a0"/><ellipse cx="73" cy="66" rx="5" ry="3" fill="#f4a3a0"/><path d="M44 67q6 6 12 0" fill="none" stroke="#fffef4" stroke-width="2.5" stroke-linecap="round"/><path d="M9 34Q9 4 50 4T91 34Z" fill="url(#toy-cream)"/><rect x="43" y="8" width="14" height="19" rx="4" fill="#ffa052"/></svg><svg class="builder" viewBox="0 0 130 130"><defs><radialGradient id="builder-body" cx="28%" cy="20%" r="90%"><stop stop-color="#fff4a1"/><stop offset=".55" stop-color="#f9cb50"/><stop offset="1" stop-color="#e79532"/></radialGradient></defs><rect x="9" y="89" width="100" height="24" rx="18" fill="#353b43"/><path d="M26 94h70" stroke="#fff3df" stroke-width="5" stroke-dasharray="8 6"/><rect x="19" y="54" width="83" height="38" rx="18" fill="url(#builder-body)"/><rect x="34" y="18" width="52" height="55" rx="23" fill="url(#builder-body)"/><rect x="41" y="35" width="39" height="22" rx="7" fill="#353b43"/><circle cx="51" cy="46" r="3" fill="url(#toy-cream)"/><circle cx="68" cy="46" r="3" fill="url(#toy-cream)"/><path d="M101 97V56h20" stroke="#ffa052" stroke-width="8" fill="none"/><circle cx="76" cy="15" r="6" fill="#ffa052"/></svg><div class="home-truck">▰ ▰ ▰</div></div><p class="home-stage difficulty difficulty-${save.lastLevel%10===0?2:save.lastLevel%5===0?1:0}">${save.lastLevel%10===0?'Super Hard':save.lastLevel%5===0?'Hard':'Normal'}</p>${btn('플레이','play','▶ 플레이','class="primary"')}${btn(dailyReady?'일일 보상 받기 · ◈ 50':'일일 보상 · 내일 다시','daily',dailyReady?'◈ 50':'완료',dailyReady?'class="primary"':'disabled')}<nav>${btn('스테이지','stages','<i>▦</i><span>스테이지</span>')}${btn('로봇','robots','<i>▣</i><span>로봇</span>')}${btn('아이템','items',icon(0)+'<span>아이템</span>')}${btn('설정','settings','<i>⚙</i><span>설정</span>')}</nav></main>`;}
-async function start(id){clearFlights();const request=++token;if(id<1||id>save.highestUnlockedLevel)return;close();app.innerHTML='<main class="home">로봇을 준비하고 있어요…</main>';
+async function start(id){if(id<1||id>save.highestUnlockedLevel)return;
+ clearFlights();const request=++token;
+ // Detach the retired attempt before closing the pause sheet. A slow level
+ // fetch must not let the old board continue or award a completion.
+ game=null;renderer=null;mode=null;close();app.innerHTML='<main class="home">로봇을 준비하고 있어요…</main>';
  try{const res=await fetch(`./public/construction-levels/level-${String(id).padStart(2,'0')}.json`);if(!res.ok)throw Error('레벨을 불러올 수 없어요.');const level=await res.json();if(request!==token)return;
   game=new Game(level,{onEvent:e=>{audio.effect(e.type);if(e.type==='select'&&document.querySelector('#active'))update();if(e.type==='won'){const reward=recordWin(save,id,game.time,game.moves,level.reward);persist();const finished=game;setTimeout(()=>{if(game===finished)modal('작업 완료',`<p class="reward">+${reward} ◈</p>${btn('다음 스테이지','next','▶','class="primary"')}${btn('메인','home',icon(6),'class="round"')}`);},850);}if(e.type==='finishRush')toast('마지막 작업 · 10배속');if(e.type==='lost')modal('작업 공간이 꽉 찼어요',`${btn('다시 시작','restart',icon(7),'class="round"')}${btn('메인','home',icon(6),'class="round"')}`);}});
   game.unlimitedItems=save.unlimitedItems;speed=save.gameSpeed||1;page=0;mode=null;save.lastLevel=id;persist();
   app.innerHTML=`<main class="play-screen theme-${level.theme||0}"><header class="game-header">${btn('일시정지','pause',icon(5))}<div><h1>Level ${id}</h1><small class="difficulty difficulty-${level.difficulty||0}">${['Normal','Hard','Super Hard'][level.difficulty||0]}</small></div>${btn('배속','speed',`▶ ${speed}×`,'id="speed"')}</header><canvas id="board" role="img" aria-label="그림 블록과 로봇, 공용 트럭"></canvas><section class="controls"><div id="active" aria-label="작업 중 컨테이너"></div><div id="queue" aria-label="컨테이너 대기열"></div><div id="dock"></div></section></main>`;
   renderer=new ConstructionRenderer(document.querySelector('#board'),game);const board=document.querySelector('#board');let touch;board.addEventListener('pointerdown',e=>{if(mode!=='colorClear')return;touch={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,dragged:false};board.setPointerCapture(e.pointerId);});board.addEventListener('pointermove',e=>{if(!touch||mode!=='colorClear')return;if(Math.hypot(e.clientX-touch.startX,e.clientY-touch.startY)>8)touch.dragged=true;if(touch.dragged)renderer.pan(e.clientX-touch.x,e.clientY-touch.y);touch.x=e.clientX;touch.y=e.clientY;});board.addEventListener('pointerup',e=>{if(touch&&mode==='colorClear'&&!touch.dragged){const r=board.getBoundingClientRect(),color=renderer.pick(e.clientX-r.left,e.clientY-r.top);if(color)use('colorClear',color);}touch=null;});board.addEventListener('pointercancel',()=>touch=null);update();if(level.difficulty)toast(level.difficulty===2?'SUPER HARD · 묶음 작업에 도전하세요':'HARD · 작업 순서를 살펴보세요');
- }catch(error){home();toast(error.message);}}
+ }catch(error){if(request===token){home();toast(error.message);}}}
 const QUEUE_COLORS=PALETTE;
 const card=(c,front,active=false)=>{const count=active?Math.max(0,c.robotCount-c.loaded):c.remaining,visible=active||game.isVisible(c),locked=!active&&game.keyLocked(c);return btn(`${visible?COLOR_NAMES[c.color]+' 컨테이너 '+count+'개':'미공개 컨테이너'}${locked?' 열쇠 필요':''}${c.group?' 묶음':''}${front?'':' 뒤쪽'}`,'container',`${visible?count:'?'}${locked?'<i class="lock" aria-hidden="true">●</i>':''}`,`class="card ${front?'front':'rear'} ${!active&&front&&game.risky(c)?'risky':''} ${active&&flights.has(c.id)?'flight-hidden':''}" data-id="${c.id}" data-digits="${String(count).length}" style="--color:${visible?QUEUE_COLORS[c.color]:'#646779'}" ${active?'disabled':''}`);};
-function replace(el,html){if(el.dataset.html===html)return;const before=new Map([...document.querySelectorAll('[data-id]')].map(e=>[e.dataset.id,e.getBoundingClientRect()]));el.innerHTML=html;el.dataset.html=html;for(const e of el.querySelectorAll('[data-id]')){const old=before.get(e.dataset.id);if(old&&!e.classList.contains('flight-hidden')){const at=e.getBoundingClientRect();if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&(old.x!==at.x||old.y!==at.y))e.animate([{transform:`translate(${old.x-at.x}px,${old.y-at.y}px)`},{transform:'none'}],{duration:280,easing:'ease-out'});}}}
+function replace(el,html){
+ if(el.dataset.html===html)return;
+ const active=document.activeElement;
+ const focused=active instanceof HTMLButtonElement&&el.contains(active)?active:null;
+ const before=new Map([...document.querySelectorAll('[data-id]')].map(e=>[e.dataset.id,e.getBoundingClientRect()]));
+ el.innerHTML=html;el.dataset.html=html;
+ for(const e of el.querySelectorAll('[data-id]')){
+  const old=before.get(e.dataset.id);
+  if(old&&!e.classList.contains('flight-hidden')){
+   const at=e.getBoundingClientRect();
+   if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&(old.x!==at.x||old.y!==at.y)) e.animate(
+    [{transform:`translate(${old.x-at.x}px,${old.y-at.y}px)`},{transform:'none'}],
+    {duration:280,easing:'ease-out'},
+   );
+  }
+ }
+ if(focused&&!focused.isConnected&&document.activeElement===document.body){
+  const buttons=[...el.querySelectorAll('button:not(:disabled)')];
+  const same=buttons.find(button=>focused.dataset.id
+   ?button.dataset.id===focused.dataset.id
+   :button.dataset.action===focused.dataset.action);
+  const next=same||(el.id==='queue'?el.querySelector('button.front:not(:disabled)'):null)||buttons[0];
+  next?.focus({preventScroll:true});
+ }
+}
 function update(){if(!game||!document.querySelector('#active'))return;const lanes=Array.from({length:4},(_,i)=>game.queue.filter(c=>!c.taken&&c.lane===i).sort((a,b)=>a.depth-b.depth));const control=document.querySelector('.controls'),scale=control.clientWidth/384;
  if(!control.dataset.maxHeight)control.dataset.maxHeight=control.clientHeight;const maxHeight=Number(control.dataset.maxHeight),capacity=Math.max(1,Math.min(3,Math.floor((maxHeight/scale-72-68-57)/60)+1)),rows=Math.min(capacity,Math.max(0,...lanes.map(l=>l.length)));control.style.height=`${maxHeight-(capacity-rows)*60*scale}px`;page=0;
  const launches=game.slots.flatMap((c,slot)=>c&&!seenActive.has(c.id)?[{c,slot,source:document.querySelector(`#queue [data-id="${c.id}"]`)}]:[]);
