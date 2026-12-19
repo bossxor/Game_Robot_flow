@@ -31,20 +31,30 @@ public final class PlayerSave {
     private static int clamp(int n, int min, int max) { return Math.max(min, Math.min(max, n)); }
     public static int normalizeSpeed(int speed) { return speed == 3 || speed == 5 ? speed : 1; }
     public static int nextSpeed(int speed) { return speed == 1 ? 3 : speed == 3 ? 5 : 1; }
-    public void persist() {
+    public void persist() { progressEditor().apply(); }
+    private SharedPreferences.Editor progressEditor() {
         SharedPreferences.Editor e = prefs.edit().putBoolean("initialized", true).putInt("current", current).putInt("unlocked", unlocked).putInt("coins", coins).putInt("gameSpeed", gameSpeed).putLong("lastDailyDay", lastDailyDay)
                 .putBoolean("music", music).putBoolean("sound", sound).putBoolean("vibration", vibration).putBoolean("unlimitedItems", unlimitedItems).putFloat("musicVolume", musicVolume).putFloat("soundVolume", soundVolume);
-        for (int i = 0; i < 4; i++) e.putInt("booster" + i, boosters[i]); e.apply();
+        for (int i = 0; i < 4; i++) e.putInt("booster" + i, boosters[i]); return e;
     }
     public boolean cleared(int level) { return prefs.contains("record" + level); }
     public boolean hasBooster(int which) { return unlimitedItems || boosters[which] > 0; }
     public void consumeBooster(int which) { if (!unlimitedItems) boosters[which] = Math.max(0, boosters[which] - 1); persist(); }
     public String boosterCount(int which) { return unlimitedItems ? "∞" : String.valueOf(boosters[which]); }
     public float record(int level) { return prefs.getFloat("record" + level, 0); }
-    public int win(NativeGame game) {
+    public static final class WinReward {
+        public final int coins;
+        public final boolean saved;
+        WinReward(int coins, boolean saved) { this.coins = coins; this.saved = saved; }
+    }
+    public WinReward win(NativeGame game) {
         int id = game.level.id;boolean first=!cleared(id);int reward=first?game.level.reward:game.level.reward/4;
-        float best = record(id); if (best == 0 || game.time < best) prefs.edit().putFloat("record" + id, (float)game.time).apply();
-        coins += reward; unlocked = Math.max(unlocked, Math.min(LevelLoader.TOTAL, id + 1)); current = Math.min(LevelLoader.TOTAL, id + 1); persist(); return reward;
+        float best = record(id);
+        coins += reward; unlocked = Math.max(unlocked, Math.min(LevelLoader.TOTAL, id + 1)); current = Math.min(LevelLoader.TOTAL, id + 1);
+        // Update the win record, unlock and reward in one transaction before showing the result.
+        SharedPreferences.Editor edit = progressEditor();
+        if (best == 0 || game.time < best) edit.putFloat("record" + id, (float)game.time);
+        return new WinReward(reward, edit.commit());
     }
     public boolean dailyAvailable() { return lastDailyDay != System.currentTimeMillis() / 86_400_000L; }
     public int claimDaily() {

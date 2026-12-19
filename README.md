@@ -28,7 +28,8 @@ Android 8.0(API 26)+ / OpenGL ES 2.0. 오프라인 500레벨.
 - 로봇: 본체=컨테이너 색, 손·얼굴 흰색, 어두운 외곽선
 - 컨테이너 선택 시 로켓 상승, 안착 시 짧은 먼지
 - APK에 WebView/HTML/JS 없음. 레벨 JSON만 포함
-- 진행은 `SharedPreferences` 로컬 저장
+- 완료한 스테이지, 해금 상태, 코인·부스터, 설정은 이 앱의 `SharedPreferences`에 저장합니다.
+- 진행 중인 판은 앱 프로세스가 종료되면 이어지지 않습니다. 클라우드 저장·자동 백업도 지원하지 않습니다.
 
 ## 설치
 
@@ -43,7 +44,11 @@ adb shell am start -n com.bossxor.roborelay/com.bossxor.robotflow.MainActivity
 
 예전 `v0.11.0`은 패키지 `com.bossxor.robotflow`용입니다. 현재 Robo Relay는 `v0.1.1`부터 `com.bossxor.roborelay`로 별도 설치되며 두 앱의 진행은 자동으로 합쳐지지 않습니다.
 
-개발용 APK입니다. 스토어용은 별도 release 서명이 필요할 수 있습니다.
+### 업데이트 전 확인
+
+기존 Robo Relay를 업데이트하려면 패키지 ID가 같고 Android에서 기존 설치와 호환되는 서명이어야 합니다. 업데이트가 거부되면 기존 앱을 삭제하거나 데이터를 지우지 말고, 동일한 배포 경로에서 업데이트 APK를 확인하세요. 다운로드한 릴리스 APK와 GitHub Actions의 디버그 산출물을 서로 교체해서 업데이트할 수 있다고 가정하지 마세요.
+
+릴리스 페이지의 APK와 CI의 디버그 APK는 테스트용입니다. CI 통과는 Android 빌드·정적 검사 결과이며, 실기기 설치나 기존 진행 보존을 확인한 결과는 아닙니다. 스토어 배포 전에는 관리되는 스토어 서명과 동일 앱 업데이트 검증이 필요합니다.
 
 ## 빌드
 
