@@ -158,8 +158,44 @@ function chooseColorClear(){
 }
 
 function settings(){modal('설정',`<div class="settings">${[['music','음악'],['soundEffect','효과음'],['vibration','진동']].map(([k,n])=>`<label>${n}<input type="checkbox" data-setting="${k}" ${save.settings[k]?'checked':''}></label>`).join('')}${[['musicVolume','음악 음량'],['sfxVolume','효과음 음량']].map(([k,n])=>`<label>${n}<input type="range" min="0" max="1" step=".05" data-setting="${k}" value="${save.settings[k]}"></label>`).join('')}</div>`);}
-function stages(){const begin=Math.max(1,save.lastLevel-9),end=Math.min(TOTAL_LEVELS,Math.max(begin+19,save.highestUnlockedLevel+4));modal('스테이지',`<div class="stages">${Array.from({length:end-begin+1},(_,i)=>{const id=begin+i;return btn(id<=save.highestUnlockedLevel?`스테이지 ${id}`:'미해금 스테이지','stage',id<=save.highestUnlockedLevel?id:'?',`data-id="${id}" ${id>save.highestUnlockedLevel?'disabled':''}`);}).join('')}</div>`);}
-function items(){modal('아이템',keys.map((k,i)=>`<div class="store-item">${icon(i)}<span>${names[i]} <b>${save.unlimitedItems?'∞':save.boosters[k]}</b></span>${btn('구매','buy',`${[100,200,80,120][i]} ◈`,`data-key="${k}" data-price="${[100,200,80,120][i]}" ${save.unlimitedItems?'disabled':''}`)}</div>`).join(''));}
+const STAGES_PER_RANGE=20;
+function stageRangeStart(range){return range*STAGES_PER_RANGE+1;}
+function stageRangeEnd(range){return Math.min(TOTAL_LEVELS,(range+1)*STAGES_PER_RANGE);}
+function stageButtons(range){
+ const begin=stageRangeStart(range),end=stageRangeEnd(range);
+ return Array.from({length:end-begin+1},(_,i)=>{
+  const id=begin+i,unlocked=id<=save.highestUnlockedLevel;
+  return btn(`스테이지 ${id}${unlocked?'':' · 미해금'}`,'stage',unlocked?id:'?',
+   `data-id="${id}" ${unlocked?'':'disabled'} ${id===save.lastLevel?'aria-current="true"':''}`);
+ }).join('');
+}
+function stages(){
+ const count=Math.ceil(save.highestUnlockedLevel/STAGES_PER_RANGE);
+ const current=Math.floor((save.lastLevel-1)/STAGES_PER_RANGE);
+ const ranges=count>1?`<div class="stage-range"><label for="stage-range">스테이지 구간</label>
+  <select id="stage-range" data-stage-range>${Array.from({length:count},(_,i)=>
+   `<option value="${i}" ${i===current?'selected':''}>${stageRangeStart(i)}–${stageRangeEnd(i)}</option>`).join('')}</select></div>`:'';
+ modal('스테이지',`${ranges}<div class="stages">${stageButtons(current)}</div>`);
+}
+function items(){
+ const stock=keys.map((key,i)=>{
+  const price=[100,200,80,120][i];
+  return `<div class="store-item">${icon(i)}<span>${names[i]} <b data-item-count>${save.unlimitedItems?'∞':save.boosters[key]}</b></span>
+   ${btn(`${names[i]} 구매 · ${price} 코인`,'buy',`${price} ◈`,`data-key="${key}" data-price="${price}" ${save.unlimitedItems?'disabled':''}`)}</div>`;
+ }).join('');
+ modal('아이템',`<p class="shop-coins">보유 코인 ${save.coins}</p>${stock}`);
+}
+function buyItem(button){
+ const {key,price}=button.dataset,cost=Number(price);
+ if(save.coins<cost){toast('코인이 부족해요.');return;}
+ save.coins-=cost;save.boosters[key]++;persist();
+ // The same button stays focused, including when the shop is scrolled.
+ button.closest('.store-item').querySelector('[data-item-count]').textContent=save.boosters[key];
+ document.querySelector('.shop-coins').textContent=`보유 코인 ${save.coins}`;
+ const homeBalance=app.querySelector('.home .coins');
+ if(homeBalance)homeBalance.textContent=`◈ ${save.coins}`;
+ toast(`${names[keys.indexOf(key)]} 1개 구매 · 보유 코인 ${save.coins}`);
+}
 function use(key,value){if(!game)return;if(!save.unlimitedItems&&!save.boosters[key]){toast('보유한 아이템이 없어요.');return;}if(mode==='colorClear')game.paused=false;const ok=key==='extraSlot'?game.extraSlot():key==='shuffle'?game.shuffle():key==='pullOut'?game.pullOut(value):game.clearColor(value);if(!ok){game.paused=mode==='colorClear';toast(mode==='colorClear'?`지금은 사용할 수 없어요. ${colorBoardHint}`:'지금은 사용할 수 없어요.',mode==='colorClear');return;}if(!save.unlimitedItems)save.boosters[key]--;persist();setMode(null);update();}
 function pause(){if(!game||game.status!=='playing')return;modal('',`<div class="pause-grid">${btn('계속 플레이','close',icon(4))}${btn('사운드 진동 설정','settings',icon(8))}${btn('다시 시작','restart',icon(7))}${btn('메인','home',icon(6))}</div>`);}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const a=b.dataset.action;audio.unlock();
@@ -172,11 +208,17 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');
  else if(a.startsWith('item-')){const key=a.slice(5);if(!save.unlimitedItems&&!save.boosters[key]){toast('보유한 아이템이 없어요.');return;}if(key==='colorClear'){if(mode===key){setMode(null);update();}else chooseColorClear();}else if(key==='pullOut'){setMode(mode===key?null:key);update();if(mode)toast('뒤쪽 컨테이너를 선택하세요.');}else{setMode(null);use(key);}}
  else if(a==='color'){close();use('colorClear',b.dataset.color);}
  else if(a==='color-board'){close();setMode('colorClear');update();toast(colorBoardHint,true);}
- else if(a==='buy'){const price=Number(b.dataset.price);if(save.coins>=price){save.coins-=price;save.boosters[b.dataset.key]++;persist();items();}else toast('코인이 부족해요.');}
+ else if(a==='buy')buyItem(b);
  else if(a==='secret'&&b.textContent==='설정'){const now=performance.now();if(!secret.length||now-secret.at(-1)>1200||now-secret[0]>5000)secret=[];secret.push(now);if(secret.length===7){secret=[];save.unlimitedItems=!save.unlimitedItems;if(game)game.unlimitedItems=save.unlimitedItems;persist();update();toast(`아이템 무제한 모드 ${save.unlimitedItems?'On':'Off'}`);}}
 });
+document.addEventListener('change',e=>{
+ const control=e.target;
+ if(!(control instanceof HTMLSelectElement)||!control.hasAttribute('data-stage-range'))return;
+ const grid=control.closest('.modal').querySelector('.stages');
+ grid.innerHTML=stageButtons(Number(control.value));
+});
 document.addEventListener('input',e=>{const k=e.target.dataset.setting;if(k){save.settings[k]=e.target.type==='checkbox'?e.target.checked:Number(e.target.value);persist();}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(document.querySelector('#modal-layer'))close();else if(mode==='colorClear'){setMode(null);update();}else pause();}if(e.key==='Tab'){const el=document.querySelector('#modal-layer');if(!el)return;const list=[...el.querySelectorAll('button:not(:disabled),input')];if(e.shiftKey&&document.activeElement===list[0]){e.preventDefault();list.at(-1)?.focus();}else if(!e.shiftKey&&document.activeElement===list.at(-1)){e.preventDefault();list[0]?.focus();}}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.repeat&&e.target instanceof HTMLButtonElement&&e.target.dataset.action==='buy'){e.preventDefault();return;}if(e.key==='Escape'){if(document.querySelector('#modal-layer'))close();else if(mode==='colorClear'){setMode(null);update();}else pause();}if(e.key==='Tab'){const el=document.querySelector('#modal-layer');if(!el)return;const list=[...el.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled)')];if(e.shiftKey&&document.activeElement===list[0]){e.preventDefault();list.at(-1)?.focus();}else if(!e.shiftKey&&document.activeElement===list.at(-1)){e.preventDefault();list[0]?.focus();}}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();audio.suspend();}});
 function frame(now){const dt=Math.min(.04,(now-last)/1000);last=now;if(game){for(let i=0;i<(game.finishing?FINISH_SPEED:speed);i++)game.update(dt);renderer?.draw();drawContainerLinks();uiTime+=dt;if(uiTime>.15){update();uiTime=0;}}requestAnimationFrame(frame);}
 home();requestAnimationFrame(frame);
