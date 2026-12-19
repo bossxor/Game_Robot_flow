@@ -20,6 +20,7 @@ public final class MainActivity extends Activity {
     private LinearLayout content;
     private PlayerSave save;
     private NativeGame game;
+    private final AttemptReward attemptReward = new AttemptReward();
     private NativeScene scene;
     private NativeHud header,controls;
     private GameAudio audio;
@@ -61,7 +62,8 @@ public final class MainActivity extends Activity {
         screen=mode;root.removeAllViews();notice=null;content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setBackgroundColor(BACK);root.addView(content,new FrameLayout.LayoutParams(-1,-1));root.requestApplyInsets();
     }
     private void showHome(){
-        if(game!=null){synchronized(game){game.paused=true;}game.listener=null;}
+        pauseAndRecordCompletedAttempt();
+        if(game!=null)game.listener=null;
         game=null;inspect=false;getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);rebuild("home");
         Typeface round=ColonyStyle.load(this);
         content.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{ColonyStyle.HOME_SKY_TOP,ColonyStyle.HOME_SKY_MID,ColonyStyle.HOME_SKY_BOT}));
@@ -121,10 +123,11 @@ public final class MainActivity extends Activity {
         if(id<1||id>LevelLoader.TOTAL||(!inspect&&id>save.unlocked))return;
         try {
             NativeGame next=new NativeGame(LevelLoader.load(getAssets(),id));
-            if(game!=null)game.listener=null;rebuild("game");game=next;resultShown=false;if(!inspect){save.current=id;save.persist();}
+            pauseAndRecordCompletedAttempt();
+            if(game!=null)game.listener=null;rebuild("game");game=next;attemptReward.reset();resultShown=false;if(!inspect){save.current=id;save.persist();}
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             final NativeGame owner=game;
-            game.listener=(type,color,x,y)->{if(type.equals("select")&&game==owner&&controls!=null)controls.captureLaunches();handler.post(()->{if(game==owner){effect(type);if(type.equals("lost"))showResult();if(type.equals("won"))handler.postDelayed(()->{if(game==owner)showResult();},850);if(type.equals("finishRush"))toast("마지막 작업 · 10배속");}});};
+            game.listener=(type,color,x,y)->{if(type.equals("select")&&game==owner&&controls!=null)controls.captureLaunches();handler.post(()->{if(game==owner){effect(type);if(type.equals("lost"))showResult();if(type.equals("won")){recordCompletedAttempt();handler.postDelayed(()->{if(game==owner)showResult();},850);}if(type.equals("finishRush"))toast("마지막 작업 · 10배속");}});};
             header=new NativeHud(this,game,save,true,this::action);header.speed=save.gameSpeed;content.addView(header,new LinearLayout.LayoutParams(-1,dp(86)));
             scene=new NativeScene(this,game,false);scene.speed=save.gameSpeed;scene.blockTap=color->{synchronized(owner){if(game==owner&&controls.clearMode){owner.paused=false;if(owner.clearColor(color,save.unlimitedItems)){controls.clearMode=false;scene.setClearMode(false);owner.paused=false;consume(1);}else{owner.paused=true;toast("컬러 제거는 스테이지당 1회 사용할 수 있어요.");}}}};content.addView(scene,new LinearLayout.LayoutParams(-1,0,1));
             controls=new NativeHud(this,game,save,false,this::action);
@@ -186,9 +189,24 @@ public final class MainActivity extends Activity {
         dialog=new GameSheet(this,"","메인으로 돌아갈까요?","완료하지 않은 스테이지는 다시 시작해야 해요.",true);
         dialog.onClose(()->owner.paused=controls!=null&&controls.clearMode);dialog.primary("계속 플레이",()->{dismiss();owner.paused=controls!=null&&controls.clearMode;});dialog.secondary("메인 화면으로",this::showHome);dialog.show();
     }
+    private void pauseAndRecordCompletedAttempt(){
+        NativeGame owner=game;
+        if(owner!=null)synchronized(owner){owner.paused=true;}
+        recordCompletedAttempt();
+    }
+    private int recordCompletedAttempt(){
+        NativeGame owner=game;
+        if(owner==null||inspect)return 0;
+        synchronized(owner){if(owner.status!=NativeGame.WON)return 0;}
+        return attemptReward.awardOnce(()->{
+            PlayerSave.WinReward reward=save.win(owner);
+            if(!reward.saved)toast("완료 기록을 기기에 저장하지 못했어요.");
+            return reward.coins;
+        });
+    }
     private void showResult(){
         if(game==null||resultShown)return;resultShown=true;boolean won=game.status==NativeGame.WON;int id=game.level.id;
-        int reward=won&&!inspect?save.win(game):0;dismiss();
+        int reward=won?recordCompletedAttempt():0;dismiss();
         dialog=new GameSheet(this,won?"MISSION COMPLETE":"ONE MORE TRY",won?"작업 완료":"다시 도전",won?(id==LevelLoader.TOTAL?"새 현장이 준비되면 다시 만나요.":"다음 현장이 열렸어요."):"슬롯이 가득 차서 로봇이 출발하지 못하고 있어요.",false);
         if(won){
             dialog.card("✦","STAGE "+String.format(Locale.KOREA,"%03d",id)+" 완료",String.format(Locale.KOREA,"%d초 · %d회 출격 · %d개 블록 회수",(int)game.time,game.moves,game.collected),LIME);
@@ -202,6 +220,7 @@ public final class MainActivity extends Activity {
         }dialog.show();
     }
     private void showStages(int page){
+        pauseAndRecordCompletedAttempt();
         if(game!=null)game.listener=null;game=null;rebuild("stages");page=Math.max(0,Math.min((save.unlocked-1)/20,page));final int chapter=page;
         content.setPadding(dp(18),dp(14),dp(18),dp(14));content.addView(text("스테이지 선택",25,INK,true),new LinearLayout.LayoutParams(-1,dp(48)));
         LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER_VERTICAL);
@@ -271,9 +290,9 @@ public final class MainActivity extends Activity {
         message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         handler.postDelayed(()->{if(notice==message){message.animate().alpha(0).setDuration(180).withEndAction(()->{root.removeView(message);if(notice==message)notice=null;}).start();}},2800);
     }
-    @Override protected void onPause(){foreground=false;if(game!=null&&game.status==NativeGame.PLAYING){synchronized(game){game.paused=true;}if(dialog==null||!dialog.isShowing())showPause();}if(scene!=null)scene.onPause();if(audio!=null)audio.stop();super.onPause();}
+    @Override protected void onPause(){pauseAndRecordCompletedAttempt();foreground=false;if(game!=null&&game.status==NativeGame.PLAYING){synchronized(game){game.paused=true;}if(dialog==null||!dialog.isShowing())showPause();}if(scene!=null)scene.onPause();if(audio!=null)audio.stop();super.onPause();}
     @Override protected void onResume(){super.onResume();foreground=true;if(audio!=null)audio.resume();if(scene!=null)scene.onResume();if(Build.VERSION.SDK_INT>=30){WindowInsetsController controller=getWindow().getInsetsController();if(controller!=null){controller.hide(WindowInsets.Type.statusBars());controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);}}}
     private void handleBack(){if(dialog!=null&&dialog.isShowing()){if(game!=null&&!getPreferences(MODE_PRIVATE).getBoolean("constructionTutorial",false))return;if(game!=null&&game.status!=NativeGame.PLAYING)showHome();else dialog.cancel();}else if(game!=null&&game.status==NativeGame.PLAYING)showPause();else if(!screen.equals("home"))showHome();else finish();}
     @Override public boolean dispatchKeyEvent(KeyEvent event){if(Build.VERSION.SDK_INT<33&&event.getKeyCode()==KeyEvent.KEYCODE_BACK){if(event.getAction()==KeyEvent.ACTION_UP)handleBack();return true;}return super.dispatchKeyEvent(event);}
-    @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);if(scene!=null)scene.onPause();if(audio!=null)audio.release();super.onDestroy();}
+    @Override protected void onDestroy(){pauseAndRecordCompletedAttempt();handler.removeCallbacksAndMessages(null);if(scene!=null)scene.onPause();if(audio!=null)audio.release();super.onDestroy();}
 }

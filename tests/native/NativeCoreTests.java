@@ -94,7 +94,17 @@ public final class NativeCoreTests {
             else if(p[0].equals("Q"))plannedQueues.computeIfAbsent(l.id,k->new ArrayList<>()).add(line.substring(2));
         }return result;
     }
+    private static void attemptRewardIsNotDuplicated() {
+        AttemptReward attempt = new AttemptReward();
+        int[] writes = {0};
+        if(attempt.awardOnce(()->{writes[0]++;return 50;})!=50)throw new AssertionError("initial reward");
+        if(attempt.awardOnce(()->{writes[0]++;return 999;})!=50||writes[0]!=1)throw new AssertionError("same attempt awarded twice");
+        attempt.reset();
+        if(attempt.awardOnce(()->{writes[0]++;return 12;})!=12||writes[0]!=2)throw new AssertionError("new attempt not recorded");
+    }
+
     public static void main(String[] args)throws Exception{
+        attemptRewardIsNotDuplicated();
         rules();if(args[0].equals("--rules"))return;List<NativeGame.Level> levels=read(args[0]);check(levels.size()==500,"all 500 native levels loaded");
         for(NativeGame.Level l:levels){
             int[] before=new int[7];for(NativeGame.Capsule c:l.capsules)before[c.color]+=c.count;
